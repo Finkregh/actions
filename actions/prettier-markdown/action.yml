@@ -88,6 +88,21 @@ runs:
         done
         PLUGINS_DISPLAY="$PLUGINS_DISPLAY]"
 
+        # Prettier resolves plugins named in an existing config file relative to
+        # that file, so the copies installed in PRETTIER_DIR are invisible to it
+        # (NODE_PATH only helps require(), not the config loader). Link them into
+        # the workspace for the duration of the run; the links are removed below.
+        PLUGIN_LINKS=""
+        for plugin in ${{ inputs.prettier_plugins }}; do
+          if [ -d "$PRETTIER_DIR/node_modules/$plugin" ]; then
+            mkdir -p "node_modules/$(dirname "$plugin")"
+            ln -sfn "$PRETTIER_DIR/node_modules/$plugin" "node_modules/$plugin"
+            PLUGIN_LINKS="$PLUGIN_LINKS node_modules/$plugin"
+          else
+            echo "::warning::Prettier plugin '$plugin' was not installed"
+          fi
+        done
+
         GENERATED_CONFIG=false
         CONFIG_PATH=$("$PRETTIER_DIR/node_modules/.bin/prettier" --find-config-path .prettier 2>&1 || true)
         if echo "$CONFIG_PATH" | grep -q 'Can not find configure file for'; then
@@ -97,7 +112,7 @@ runs:
           GENERATED_CONFIG=true
         else
           echo "Existing prettier config found: $CONFIG_PATH"
-          echo "::warning::Ensure your prettier config includes the plugins: $PLUGINS_DISPLAY"
+          echo "::notice::Plugins are linked into the workspace, so config entries resolve: $PLUGINS_DISPLAY"
         fi
 
         # prettier_options is intentionally a space-separated CLI option list.
@@ -107,6 +122,10 @@ runs:
         if [ "$GENERATED_CONFIG" = true ]; then
           rm -f .prettierrc.cjs
         fi
+        for link in $PLUGIN_LINKS; do
+          rm -f "$link"
+        done
+        rmdir node_modules 2>/dev/null || true
         rm -rf "$PRETTIER_DIR"
         echo "::endgroup::"
 

@@ -53,6 +53,8 @@ The action uses default configurations but can be customized by:
 ## Notes
 
 - The action uses a development version of prettier_action to work around plugin loading issues
+- Plugins from `prettier_plugins` are passed to Prettier with absolute `--plugin` paths, so a repository config
+  (`.prettierrc*`, `package.json`) may list them by name without installing them in the workspace
 - Commits are made with the user "ci-linting" to distinguish automated changes
 - The action continues on error during the first Markdownlint pass to allow fixes to be committed
 - A second, blocking Markdownlint run ensures the repository meets all linting standards
