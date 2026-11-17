@@ -4,6 +4,11 @@ name: "Hugo blog CI"
 # Reusable workflow: format/lint a hugo blog repository with prettier and
 # markdownlint, then build it and rsync the result to a web host.
 #
+# NOTE: as of Forgejo 17.0.1 with forgejo-runner 13.2.1 this call does not work: the server creates a
+# caller job with `runs_on: []`/no steps that is never scheduled, and the runner rejects a job-level
+# `uses:` ("Unknown Property uses"). Expansion into inner jobs needs a newer runner (forgejo discussion
+# #442, forgejo PR #10525). Until then, call `./actions/*` directly from the caller's own workflow.
+#
 # Callers keep their own `on:` triggers, because a workflow invoked through
 # `workflow_call` has no triggers of its own:
 #

@@ -33,6 +33,20 @@ Creates releases using [cocogitto](https://github.com/cocogitto/cocogitto) with 
 
 [📖 Full Documentation](actions/release-with-cog/README.md)
 
+### Hugo blog pipeline (`.forgejo/workflows/hugo-blog.yml`)
+
+Reusable workflow that runs the two actions above for a hugo blog repository: format/lint, then build
+and rsync with PR previews. Callers keep their own `on:` triggers and pass only site-specific values;
+the composite actions are referenced by relative path, so a caller pins a single ref.
+
+[📖 Caller example and input list](.forgejo/workflows/hugo-blog.yml)
+
+> **Not usable yet on this instance.** Forgejo creates a caller job that only has `uses:` with
+> `runs_on: []` and no steps (it never gets scheduled), and forgejo-runner 13.2.1 rejects the caller
+> schema outright with `Unknown Property uses`. Expanding reusable workflows into their inner jobs
+> landed in Forgejo after that runner release (forgejo discussion #442, forgejo PR #10525). Until the
+> runner is upgraded, call the two composite actions from the repository's own workflow instead.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
