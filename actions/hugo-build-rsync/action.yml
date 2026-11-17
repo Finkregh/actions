@@ -20,6 +20,14 @@ inputs:
     required: false
   main_domain:
     description: domain used in hugo baseURL for main branch builds
+  derive_pr_inputs:
+    description: |
+      When "true" (default), empty `pr_*` inputs are filled from their `main_*`
+      counterparts (and `pr_subdomain` from `main_domain`), so a caller only has
+      to set the values that genuinely differ for preview builds. When "false"
+      every `pr_*` input is used verbatim and has to be set by the caller.
+    required: false
+    default: "true"
   pr_domain:
     description: domain used in Hugo baseURL for PR build
   pr_subdomain:
@@ -102,56 +110,78 @@ runs:
       run: |
         set -euo pipefail
         echo "::group::Setting variables"
-        # shellcheck disable=SC2034
-        HUGO_ARGS="${{ inputs.hugo_args }}"
-        RSYNC_ARGS="${{ inputs.main_rsync_args }}"
-        RSYNC_ARGS_PR="${{ inputs.pr_rsync_args }}"
-        RSYNC_SERVER="${{ inputs.main_rsync_server }}"
-        RSYNC_SERVER_PR="${{ inputs.pr_rsync_server }}"
-        RSYNC_USER="${{ inputs.main_rsync_user }}"
-        RSYNC_USER_PR="${{ inputs.pr_rsync_user }}"
-        RSYNC_RSH="${{ inputs.main_rsync_rsh}}"
-        RSYNC_RSH_PR="${{ inputs.pr_rsync_rsh}}"
-        # shellcheck disable=SC2034
-        RSYNC_DST_BASEDIR="${{ inputs.main_rsync_destination_dir }}"
-        # shellcheck disable=SC2034
-        RSYNC_DST_BASEDIR_PR="${{ inputs.pr_rsync_destination_dir}}"
+        DERIVE_PR_INPUTS="${{ inputs.derive_pr_inputs }}"
 
-        HTTP_PROTOCOL="${{ inputs.main_protocol }}"
-        HUGO_DOMAIN="${{ inputs.main_domain }}"
-        RSYNC_DEST_DIR="${{ inputs.main_rsync_destination_dir }}"
+        MAIN_ARGS="${{ inputs.main_rsync_args }}"
+        MAIN_SERVER="${{ inputs.main_rsync_server }}"
+        MAIN_USER="${{ inputs.main_rsync_user }}"
+        MAIN_RSH="${{ inputs.main_rsync_rsh }}"
+        MAIN_DOMAIN="${{ inputs.main_domain }}"
+        MAIN_DEST_DIR="${{ inputs.main_rsync_destination_dir }}"
+        MAIN_PROTOCOL="${{ inputs.main_protocol }}"
 
-        # The action expressions below are expanded by Forgejo before Bash runs.
-        # shellcheck disable=SC2034,SC2236
-        if [ "${{ github.event_name }}" == "pull_request" ]; then
-          if [ -n "${RSYNC_ARGS_PR+x}" ]; then RSYNC_ARGS=${RSYNC_ARGS_PR}; fi
-          if [ -n "${RSYNC_SERVER_PR+x}" ]; then RSYNC_SERVER=${RSYNC_SERVER_PR}; fi
-          if [ -n "${RSYNC_USER_PR+x}" ]; then RSYNC_USER=${RSYNC_USER_PR}; fi
-          if [ -n "${RSYNC_RSH_PR+x}" ]; then RSYNC_RSH=${RSYNC_RSH_PR}; fi
-          HTTP_PROTOCOL="${{ inputs.pr_protocol }}"
-          HUGO_DOMAIN="${{ inputs.pr_subdomain }}-pr-${{ github.event.number }}.${{ inputs.pr_domain }}"
-          RSYNC_DEST_DIR="${{ inputs.pr_rsync_destination_basedir }}${HUGO_DOMAIN}"
-        elif [ "${{ github.event_name }}" == "push" ] && [ "${{ github.ref_name }}" != "${{ github.event.repository.default_branch }}" ]; then
-          # Handle push to non-default branch - use PR-like configuration but with branch name
-          if [ -n "${RSYNC_ARGS_PR+x}" ]; then RSYNC_ARGS=${RSYNC_ARGS_PR}; fi
-          # shellcheck disable=SC2034
-          if [ -n "${RSYNC_SERVER_PR+x}" ]; then RSYNC_SERVER=${RSYNC_SERVER_PR}; fi
-          # shellcheck disable=SC2034
-          if [ -n "${RSYNC_USER_PR+x}" ]; then RSYNC_USER=${RSYNC_USER_PR}; fi
-          # shellcheck disable=SC2034
-          if [ -n "${RSYNC_RSH_PR+x}" ]; then RSYNC_RSH=${RSYNC_RSH_PR}; fi
-          # Replace '/' with '_' in branch name for domain-safe naming
-          # shellcheck disable=SC2034
-          BRANCH_NAME_SAFE=$(echo "${{ github.ref_name }}" | sed 's/\//_/g')
-          # shellcheck disable=SC2034
-          HTTP_PROTOCOL="${{ inputs.pr_protocol }}"
-          HUGO_DOMAIN="${{ inputs.pr_subdomain }}-branch-${BRANCH_NAME_SAFE}.${{ inputs.pr_domain }}"
-          # shellcheck disable=SC2034
-          RSYNC_DEST_DIR="${{ inputs.pr_rsync_destination_basedir }}${HUGO_DOMAIN}"
+        PR_ARGS="${{ inputs.pr_rsync_args }}"
+        PR_SERVER="${{ inputs.pr_rsync_server }}"
+        PR_USER="${{ inputs.pr_rsync_user }}"
+        PR_RSH="${{ inputs.pr_rsync_rsh }}"
+        PR_DOMAIN="${{ inputs.pr_domain }}"
+        PR_SUBDOMAIN="${{ inputs.pr_subdomain }}"
+        PR_PROTOCOL="${{ inputs.pr_protocol }}"
+        # The PR destination is a path on the PR server and has nothing to do with
+        # the main destination, so it is never derived from main_rsync_destination_dir.
+        PR_DEST_BASEDIR="${{ inputs.pr_rsync_destination_basedir }}"
+
+        # derive_pr_inputs (default true): fill empty PR-side inputs from the main
+        # side. With "false" every pr_* input is used verbatim, so the caller has to
+        # set all of them, which is how callers had to work before this input.
+        if [ "$DERIVE_PR_INPUTS" = "true" ]; then
+          if [ -z "$PR_SUBDOMAIN" ]; then
+            # template.polystammtisch.de -> templatepolystammtischde, which keeps
+            # the preview domain stable across hosts.
+            PR_SUBDOMAIN=$(printf '%s' "$MAIN_DOMAIN" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]//g')
+          fi
+          if [ -z "$PR_SERVER" ]; then PR_SERVER="$MAIN_SERVER"; fi
+          if [ -z "$PR_USER" ]; then PR_USER="$MAIN_USER"; fi
+          if [ -z "$PR_ARGS" ]; then PR_ARGS="$MAIN_ARGS"; fi
+          if [ -z "$PR_RSH" ]; then PR_RSH="$MAIN_RSH"; fi
         fi
+
+        export HUGO_ARGS="${{ inputs.hugo_args }}"
+        export HTTP_PROTOCOL="$MAIN_PROTOCOL"
+        export HUGO_DOMAIN="$MAIN_DOMAIN"
+        export RSYNC_ARGS="$MAIN_ARGS"
+        export RSYNC_SERVER="$MAIN_SERVER"
+        export RSYNC_USER="$MAIN_USER"
+        export RSYNC_RSH="$MAIN_RSH"
+        export RSYNC_DEST_DIR="$MAIN_DEST_DIR"
+
+        # The action expressions below are expanded by Forgejo before Bash runs, so
+        # they are constants here.
+        # shellcheck disable=SC2050
+        if [ "${{ github.event_name }}" == "pull_request" ]; then
+          HTTP_PROTOCOL="$PR_PROTOCOL"
+          HUGO_DOMAIN="${PR_SUBDOMAIN}-pr-${{ github.event.number }}.${PR_DOMAIN}"
+          RSYNC_ARGS="$PR_ARGS"
+          RSYNC_SERVER="$PR_SERVER"
+          RSYNC_USER="$PR_USER"
+          RSYNC_RSH="$PR_RSH"
+          RSYNC_DEST_DIR="${PR_DEST_BASEDIR}${HUGO_DOMAIN}"
+        elif [ "${{ github.event_name }}" == "push" ] && [ "${{ github.ref_name }}" != "${{ github.event.repository.default_branch }}" ]; then
+          # Push to a non-default branch: same preview target as a PR, but named
+          # after the branch instead of the pull request number.
+          BRANCH_NAME_SAFE=$(printf '%s' "${{ github.ref_name }}" | sed 's/\//_/g')
+          HTTP_PROTOCOL="$PR_PROTOCOL"
+          HUGO_DOMAIN="${PR_SUBDOMAIN}-branch-${BRANCH_NAME_SAFE}.${PR_DOMAIN}"
+          RSYNC_ARGS="$PR_ARGS"
+          RSYNC_SERVER="$PR_SERVER"
+          RSYNC_USER="$PR_USER"
+          RSYNC_RSH="$PR_RSH"
+          RSYNC_DEST_DIR="${PR_DEST_BASEDIR}${HUGO_DOMAIN}"
+        fi
+
         for var in HUGO_ARGS RSYNC_ARGS RSYNC_SERVER RSYNC_USER RSYNC_RSH HTTP_PROTOCOL HUGO_DOMAIN RSYNC_DEST_DIR; do
-          echo ${var}=${!var} >> "${GITHUB_ENV}"
-          echo "::notice::${var}=${!var}" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s=%s\n' "$var" "${!var}" >> "${GITHUB_ENV}"
+          printf '::notice::%s=%s\n' "$var" "${!var}" >> "$GITHUB_STEP_SUMMARY"
         done
         echo "::endgroup::"
 
