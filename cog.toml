@@ -15,7 +15,7 @@ path = "CHANGELOG.md"
 authors = []
 template = "remote"
 remote = "https://git.h.oluflorenzen.de"
-repository = "action-hugo-build-rsync"
+repository = "actions"
 owner = "finkregh"
 
 [commit_types]
