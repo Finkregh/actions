@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: MIT
+name: "Hugo blog CI"
+
+# Reusable workflow: format/lint a hugo blog repository with prettier and
+# markdownlint, then build it and rsync the result to a web host.
+#
+# Callers keep their own `on:` triggers, because a workflow invoked through
+# `workflow_call` has no triggers of its own:
+#
+#   jobs:
+#     ci:
+#       uses: https://git.h.oluflorenzen.de/finkregh/actions/.forgejo/workflows/hugo-blog.yml@main
+#       with:
+#         main_domain: example.com
+#         main_rsync_server: rsync.example.com
+#         main_rsync_user: someone
+#         ssh_known_hosts: ${{ vars.SSH_KNOWN_HOSTS }}
+#         ssh_secret_key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+on:
+  workflow_call:
+    inputs:
+      # --- jobs -------------------------------------------------------------
+      enable_format:
+        type: boolean
+        description: Run the prettier/markdownlint job
+        required: false
+        default: true
+      enable_build:
+        type: boolean
+        description: Run the hugo build and rsync job
+        required: false
+        default: true
+      format_runner:
+        type: string
+        description: Runner label for the format job
+        required: false
+        default: "ubuntu-latest"
+      build_runner:
+        type: string
+        description: Runner label for the build job
+        required: false
+        default: "docker"
+      build_image:
+        type: string
+        description: |
+          Container image for the build job. Defaults to the upstream hugo
+          image (hugo + go + node/npm on Alpine), which the ical theme
+          component needs for FullCalendar.
+        required: false
+        default: "ghcr.io/gohugoio/hugo:v0.170.0@sha256:90663d477d1fe08c85643d5752bbf1f4e6391e83f95f85e9942b702649d16cb2"
+      build_container_options:
+        type: string
+        description: |
+          Container options for the build job. The upstream image runs as the
+          unprivileged "hugo" user, but the action installs its tooling with
+          "apk add", which needs root.
+        required: false
+        default: "--user 0"
+      checkout_fetch_depth:
+        type: string
+        description: fetch-depth for the build job's checkout (0 keeps the full history hugo wants for .Lastmod)
+        required: false
+        default: "0"
+      checkout_submodules:
+        type: boolean
+        description: Check out submodules in the build job
+        required: false
+        default: true
+
+      # --- prettier / markdownlint -----------------------------------------
+      prettier_plugins:
+        type: string
+        description: |
+          Prettier plugins to install, space-separated, or "auto" to infer them
+          from the repository's prettier config / package.json.
+        required: false
+        default: "auto"
+      prettier_options:
+        type: string
+        description: Prettier CLI options
+        required: false
+        default: "--write ."
+      markdownlint_globs:
+        type: string
+        description: Glob pattern for markdownlint
+        required: false
+        default: "**/*.md"
+
+      # --- hugo build -------------------------------------------------------
+      hugo_cachedir:
+        type: string
+        description: Value for HUGO_CACHEDIR
+        required: false
+        default: "/tmp/hugo_cache"
+      hugo_args:
+        type: string
+        description: Arguments for "hugo build"
+        required: false
+        default: "--minify"
+      pre_build_cmds:
+        type: string
+        description: |
+          Commands to run before the hugo build, as a JSON list. The default
+          handles a site that uses hugo modules and npm dependencies (the ical
+          theme component needs FullCalendar from npm).
+        required: false
+        default: '["hugo mod get ./...", "hugo mod npm pack", "npm install"]'
+
+      # --- site / rsync targets --------------------------------------------
+      main_domain:
+        type: string
+        description: Domain used in the hugo baseURL for main branch builds
+        required: true
+      main_protocol:
+        type: string
+        description: Protocol for main branch builds
+        required: false
+        default: "https"
+      pr_domain:
+        type: string
+        description: Base domain for PR and branch preview builds
+        required: false
+        default: ""
+      pr_subdomain:
+        type: string
+        description: |
+          Subdomain prefix for preview builds; when empty it is derived from
+          main_domain (dots and special characters stripped).
+        required: false
+        default: ""
+      pr_protocol:
+        type: string
+        description: Protocol for PR and branch preview builds
+        required: false
+        default: "http"
+      derive_pr_inputs:
+        type: string
+        description: |
+          Fill empty pr_* inputs from their main_* counterparts. With "false"
+          every pr_* input has to be set by the caller.
+        required: false
+        default: "true"
+      main_rsync_destination_dir:
+        type: string
+        description: rsync destination directory for main branch builds
+        required: false
+        default: ""
+      pr_rsync_destination_basedir:
+        type: string
+        description: Base directory on the preview server; the preview domain is appended
+        required: false
+        default: ""
+      main_rsync_server:
+        type: string
+        description: Host for the main branch rsync
+        required: true
+      pr_rsync_server:
+        type: string
+        description: Host for preview rsync; inherited from main_rsync_server when empty
+        required: false
+        default: ""
+      main_rsync_user:
+        type: string
+        description: User for the main branch rsync
+        required: true
+      pr_rsync_user:
+        type: string
+        description: User for preview rsync; inherited from main_rsync_user when empty
+        required: false
+        default: ""
+      main_rsync_args:
+        type: string
+        description: rsync arguments for main branch builds
+        required: false
+        default: "-atv --progress --delete"
+      pr_rsync_args:
+        type: string
+        description: rsync arguments for preview builds; inherited from main_rsync_args when empty
+        required: false
+        default: ""
+      main_rsync_rsh:
+        type: string
+        description: Value for RSYNC_RSH
+        required: false
+        default: "ssh"
+      pr_rsync_rsh:
+        type: string
+        description: Value for RSYNC_RSH for preview builds; inherited from main_rsync_rsh when empty
+        required: false
+        default: ""
+      ssh_known_hosts:
+        type: string
+        description: Content for ~/.ssh/known_hosts (see ssh-keyscan)
+        required: false
+        default: ""
+      ssh_secret_key:
+        type: string
+        description: SSH key used for rsync
+        required: false
+        default: ""
+
+jobs:
+  format-and-lint:
+    name: Formatting and linting
+    if: inputs.enable_format
+    runs-on: ${{ inputs.format_runner }}
+    steps:
+      # The prettier-markdown action checks out the caller's branch itself
+      # (fetch-depth 1) and commits the fixes it makes, so there is no checkout
+      # step here.
+      - name: Prettier and markdownlint
+        uses: ./actions/prettier-markdown
+        with:
+          prettier_plugins: ${{ inputs.prettier_plugins }}
+          prettier_options: ${{ inputs.prettier_options }}
+          markdownlint_globs: ${{ inputs.markdownlint_globs }}
+
+  build-and-publish:
+    name: Build and publish
+    if: inputs.enable_build
+    runs-on: ${{ inputs.build_runner }}
+    container:
+      image: ${{ inputs.build_image }}
+      options: ${{ inputs.build_container_options }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          submodules: ${{ inputs.checkout_submodules }}
+          fetch-depth: ${{ fromJSON(inputs.checkout_fetch_depth) }}
+      - name: Build and rsync
+        uses: ./actions/hugo-build-rsync
+        with:
+          hugo_cachedir: ${{ inputs.hugo_cachedir }}
+          hugo_args: ${{ inputs.hugo_args }}
+          pre-build-cmds: ${{ inputs.pre_build_cmds }}
+          main_domain: ${{ inputs.main_domain }}
+          main_protocol: ${{ inputs.main_protocol }}
+          pr_domain: ${{ inputs.pr_domain }}
+          pr_subdomain: ${{ inputs.pr_subdomain }}
+          pr_protocol: ${{ inputs.pr_protocol }}
+          derive_pr_inputs: ${{ inputs.derive_pr_inputs }}
+          main_rsync_destination_dir: ${{ inputs.main_rsync_destination_dir }}
+          pr_rsync_destination_basedir: ${{ inputs.pr_rsync_destination_basedir }}
+          main_rsync_server: ${{ inputs.main_rsync_server }}
+          pr_rsync_server: ${{ inputs.pr_rsync_server }}
+          main_rsync_user: ${{ inputs.main_rsync_user }}
+          pr_rsync_user: ${{ inputs.pr_rsync_user }}
+          main_rsync_args: ${{ inputs.main_rsync_args }}
+          pr_rsync_args: ${{ inputs.pr_rsync_args }}
+          main_rsync_rsh: ${{ inputs.main_rsync_rsh }}
+          pr_rsync_rsh: ${{ inputs.pr_rsync_rsh }}
+          ssh_known_hosts: ${{ inputs.ssh_known_hosts }}
+          ssh_secret_key: ${{ inputs.ssh_secret_key }}
