@@ -8,6 +8,8 @@ inputs:
     type: string
   main_domain:
     type: string
+  derive_pr_inputs:
+    type: boolean
   pr_domain:
     type: string
   pr_subdomain:
