@@ -35,7 +35,11 @@ const CONFIG_CANDIDATES = [
   "prettier.config.ts",
 ];
 
-const PLUGIN_RE = /prettier-plugin-[a-z0-9][a-z0-9._-]*/gi;
+// Matches bare and scoped plugin package names, e.g. prettier-plugin-toml and
+// @htnabe/prettier-plugin-hugo-post. The scope must be kept: truncating it
+// yields a package name that does not exist.
+const PLUGIN_RE =
+  /(@[a-z0-9][a-z0-9._-]*\/)?prettier-plugin-[a-z0-9][a-z0-9._-]*/gi;
 
 function warn(message) {
   console.error(`::warning::${message}`);
@@ -102,12 +106,16 @@ function packagePluginNames(repo) {
       ...(pkg.dependencies || {}),
       ...(pkg.devDependencies || {}),
     };
-    return Object.keys(deps).filter((name) =>
-      name.startsWith("prettier-plugin-"),
-    );
+    return Object.keys(deps).filter((name) => pluginPackageName(name) !== "");
   } catch {
     return [];
   }
+}
+
+function pluginPackageName(name) {
+  if (typeof name !== "string" || !name) return "";
+  const bare = name.startsWith("@") ? name.split("/").slice(1).join("/") : name;
+  return bare.startsWith("prettier-plugin-") ? name : "";
 }
 
 function dedupe(names) {
@@ -187,8 +195,10 @@ function resolvePlugin(entry, toolkit) {
   if (entry === null || entry === undefined) return "";
   const name = typeof entry === "string" ? entry : "";
   if (!name) return "";
+  // Only real paths are passed through. `name.includes("/")` would misclassify
+  // scoped packages such as @scope/prettier-plugin-x as paths.
   const looksLikePath =
-    name.startsWith("/") || name.startsWith(".") || name.includes(path.sep);
+    path.isAbsolute(name) || name.startsWith("./") || name.startsWith("../");
   if (looksLikePath) return name;
   try {
     return require.resolve(name, { paths: [toolkit] });

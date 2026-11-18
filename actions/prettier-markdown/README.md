@@ -38,6 +38,9 @@ repeat it in the workflow:
    `prettier` key in `package.json`), and
 2. every `prettier-plugin-*` entry in the `dependencies`/`devDependencies` of `package.json`.
 
+Scoped packages such as `@htnabe/prettier-plugin-hugo-post` are supported: the scope is part of the
+package name and is kept when the set is inferred from the config or from `package.json`.
+
 `prettier-plugin-merge` is always loaded last, because it has to wrap the other plugins.
 
 ```js
