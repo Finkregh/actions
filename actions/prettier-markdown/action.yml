@@ -6,9 +6,16 @@ description: Prettier + Markdownlint + push changes
 
 inputs:
   prettier_plugins:
-    description: 'Additional prettier plugins to install, space-separated, e.g. "prettier-plugin-toml prettier-plugin-sh prettier-plugin-merge"'
+    description: |
+      Prettier plugins to install, space-separated
+      (e.g. "prettier-plugin-toml prettier-plugin-sh prettier-plugin-merge").
+      The default "auto" infers the set from the repository: the `plugins`
+      entries of the resolved prettier config, plus any `prettier-plugin-*`
+      entry in package.json dependencies/devDependencies. Pass an explicit list
+      to override the inference. Plugins are installed into a cached temp
+      directory, never into the repository.
     required: false
-    default: "prettier-plugin-toml prettier-plugin-sh prettier-plugin-merge"
+    default: "auto"
   prettier_options:
     description: "Prettier CLI options"
     required: false
@@ -59,56 +66,103 @@ runs:
         fetch-depth: 1
         ref: ${{ steps.extract_branch.outputs.branch }}
 
+    - name: Discover prettier plugins
+      id: discover
+      shell: bash
+      env:
+        PRETTIER_PLUGINS_INPUT: ${{ inputs.prettier_plugins }}
+      run: |
+        set -euo pipefail
+        # prettier_plugins is intentionally a space-separated package list, or
+        # "auto" to infer the set from the repository's own configuration.
+        echo "::group::Discovering prettier plugins"
+        RESULT=$(node "${{ github.action_path }}/prettier-plugins.cjs" discover \
+          --repo "$(pwd)" --explicit "${PRETTIER_PLUGINS_INPUT}")
+        CONFIG=$(printf '%s' "$RESULT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).config))')
+        PLUGINS=$(printf '%s' "$RESULT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).plugins.join(" ")))')
+        echo "config=${CONFIG:-<none>}"
+        echo "plugins=${PLUGINS:-<none>}"
+        if [ -z "$PLUGINS" ]; then
+          echo "::warning::No prettier plugins discovered; only prettier's builtin languages will be formatted. Declare plugins in a prettier config or package.json, or pass prettier_plugins."
+        fi
+        # The toolkit install is cached per plugin set and refreshed weekly so a
+        # floating prettier version does not go stale forever.
+        KEY=$(printf '%s|%s|%s' "$PLUGINS" "$(node --version)" "$(date +%G-%V)" | sha256sum | cut -c1-16)
+        {
+          echo "PRETTIER_CONFIG_FILE=$CONFIG"
+          echo "PRETTIER_PLUGINS=$PLUGINS"
+          echo "PRETTIER_TOOLKIT_KEY=$KEY"
+          echo "PRETTIER_TOOLKIT_DIR=${RUNNER_TEMP:-/tmp}/prettier-toolkit-$KEY"
+        } >> "$GITHUB_ENV"
+        echo "::endgroup::"
+
+    - name: Restore prettier toolkit
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ env.PRETTIER_TOOLKIT_DIR }}
+        key: prettier-toolkit-${{ runner.os }}-${{ env.PRETTIER_TOOLKIT_KEY }}
+
     - name: Prettier
       shell: bash
       run: |
-        echo "::group::Install prettier and plugins"
-        PRETTIER_DIR=$(mktemp -d)
-        pushd "$PRETTIER_DIR" || exit 1
-        npm init -y > /dev/null 2>&1
-        # prettier_plugins is intentionally a space-separated package list.
-        # shellcheck disable=SC2086
-        npm install prettier ${{ inputs.prettier_plugins }}
-        popd || exit 1
+        set -euo pipefail
+        TOOLKIT_DIR="${PRETTIER_TOOLKIT_DIR}"
+        echo "::group::Installing prettier and plugins into $TOOLKIT_DIR"
+        if [ -x "$TOOLKIT_DIR/node_modules/.bin/prettier" ]; then
+          echo "Using cached toolkit"
+        else
+          mkdir -p "$TOOLKIT_DIR"
+          # prettier_plugins is intentionally a space-separated package list.
+          # shellcheck disable=SC2086
+          npm install --prefix "$TOOLKIT_DIR" --no-audit --no-fund --no-save \
+            prettier yaml json5 smol-toml $PRETTIER_PLUGINS > /dev/null
+        fi
         echo "::endgroup::"
 
         echo "::group::Prettifying files..."
-        PLUGINS_REQUIRE=""
-        PLUGINS_DISPLAY="["
-        FIRST=true
-        for plugin in ${{ inputs.prettier_plugins }}; do
-          if [ "$FIRST" = true ]; then
-            PLUGINS_REQUIRE="    require.resolve(\"$plugin\")"
-            PLUGINS_DISPLAY="$PLUGINS_DISPLAY\"$plugin\""
-            FIRST=false
-          else
-            PLUGINS_REQUIRE="$PLUGINS_REQUIRE,\n    require.resolve(\"$plugin\")"
-            PLUGINS_DISPLAY="$PLUGINS_DISPLAY, \"$plugin\""
-          fi
-        done
-        PLUGINS_DISPLAY="$PLUGINS_DISPLAY]"
-
-        GENERATED_CONFIG=false
-        CONFIG_PATH=$("$PRETTIER_DIR/node_modules/.bin/prettier" --find-config-path .prettier 2>&1 || true)
-        if echo "$CONFIG_PATH" | grep -q 'Can not find configure file for'; then
-          echo "No existing prettier config found, generating .prettierrc.cjs"
-          printf 'module.exports = {\n  plugins: [\n%b\n  ],\n};\n' "$PLUGINS_REQUIRE" > .prettierrc.cjs
-          cat .prettierrc.cjs
-          GENERATED_CONFIG=true
+        TOOLKIT_NM="$TOOLKIT_DIR/node_modules"
+        PRETTIER_BIN="$TOOLKIT_NM/.bin/prettier"
+        PRETTIER_EXTRA_ARGS=""
+        TMP_CONFIG=""
+        if [ -n "$PRETTIER_CONFIG_FILE" ]; then
+          # The repository config may list bare plugin names, which prettier
+          # resolves relative to that config file and therefore cannot see in
+          # the toolkit. Hand prettier a temp config that spreads the repository
+          # config and points every plugin at its toolkit copy instead, so no
+          # repository file is touched.
+          TMP_CONFIG="${RUNNER_TEMP:-/tmp}/prettier-merged-config-$$"
+          case "$PRETTIER_CONFIG_FILE" in
+            *.mjs) TMP_CONFIG="$TMP_CONFIG.mjs" ;;
+            *) TMP_CONFIG="$TMP_CONFIG.cjs" ;;
+          esac
+          node "${{ github.action_path }}/prettier-plugins.cjs" generate \
+            --repo "$(pwd)" --config "$PRETTIER_CONFIG_FILE" \
+            --toolkit "$TOOLKIT_NM" --plugins "$PRETTIER_PLUGINS" \
+            --out "$TMP_CONFIG" > /dev/null
+          echo "Repository config: $PRETTIER_CONFIG_FILE"
+          PRETTIER_EXTRA_ARGS="--config $TMP_CONFIG"
         else
-          echo "Existing prettier config found: $CONFIG_PATH"
-          echo "::warning::Ensure your prettier config includes the plugins: $PLUGINS_DISPLAY"
+          # No repository config: pass every plugin explicitly.
+          for plugin in $PRETTIER_PLUGINS; do
+            PLUGIN_PATH=$(node -e 'process.stdout.write(require.resolve(process.argv[1],{paths:[process.argv[2]]}))' "$plugin" "$TOOLKIT_NM")
+            PRETTIER_EXTRA_ARGS="$PRETTIER_EXTRA_ARGS --plugin $PLUGIN_PATH"
+          done
         fi
 
         # prettier_options is intentionally a space-separated CLI option list.
         # shellcheck disable=SC2086
-        NODE_PATH="$PRETTIER_DIR/node_modules" "$PRETTIER_DIR/node_modules/.bin/prettier" ${{ inputs.prettier_options }}
+        NODE_PATH="$TOOLKIT_NM" "$PRETTIER_BIN" $PRETTIER_EXTRA_ARGS ${{ inputs.prettier_options }}
 
-        if [ "$GENERATED_CONFIG" = true ]; then
-          rm -f .prettierrc.cjs
+        if [ -n "$TMP_CONFIG" ]; then
+          rm -f "$TMP_CONFIG"
         fi
-        rm -rf "$PRETTIER_DIR"
         echo "::endgroup::"
+
+    - name: Save prettier toolkit
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ env.PRETTIER_TOOLKIT_DIR }}
+        key: prettier-toolkit-${{ runner.os }}-${{ env.PRETTIER_TOOLKIT_KEY }}
 
     - name: Markdownlint
       uses: https://github.com/DavidAnson/markdownlint-cli2-action@v24.1.0

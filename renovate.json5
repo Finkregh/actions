@@ -1,4 +1,21 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["local>renovate-forgejo/renovate-bot//local-base.json5"],
+  customManagers: [
+    {
+      // The hugo image is pinned as an input default in the reusable workflow,
+      // which no built-in manager covers (it is neither a step-level
+      // `container.image` nor a `uses:` reference). Without this entry the
+      // digest only changes when somebody edits the workflow by hand.
+      customType: "regex",
+      description: "hugo container image default in the reusable hugo-blog workflow",
+      managerFilePatterns: ["/^\\.forgejo/workflows/hugo-blog\\.ya?ml$/"],
+      matchStrings: [
+        'default:\\s*"(?<depName>ghcr\\.io/[^:"\\s]+):(?<currentValue>[^@"\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"',
+      ],
+      datasourceTemplate: "docker",
+      versioningTemplate: "docker",
+      autoReplaceStringTemplate: 'default: "{{{depName}}}:{{{newValue}}}@{{{newDigest}}}"',
+    },
+  ],
 }

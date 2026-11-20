@@ -36,6 +36,26 @@ Example:
 - rsync the files in `public/` to the directory `prod-test-pr-1312.development.example.com/`
 - create a comment with a link to the build in the PR (once)
 
+#### Deriving the PR inputs (`derive_pr_inputs`)
+
+With the default `derive_pr_inputs: true`, every empty `pr_*` input is filled from the main build,
+so a caller only sets what really differs for preview builds:
+
+| input             | derived from                                                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pr_subdomain`    | `main_domain`, lowercased and stripped of `.`/special characters (`template.polystammtisch.de` → `templatepolystammtischde`) |
+| `pr_rsync_server` | `main_rsync_server`                                                                                                          |
+| `pr_rsync_user`   | `main_rsync_user`                                                                                                            |
+| `pr_rsync_args`   | `main_rsync_args`                                                                                                            |
+| `pr_rsync_rsh`    | `main_rsync_rsh`                                                                                                             |
+
+Not derived, because they are specific to the preview target: `pr_domain` (required for preview
+builds), `pr_rsync_destination_basedir` (a path on the preview server, unrelated to
+`main_rsync_destination_dir`) and `pr_protocol`.
+
+With `derive_pr_inputs: false` every `pr_*` input is used verbatim and has to be set by the caller;
+nothing is inherited from the main build.
+
 ### Branch builds
 
 Branch builds (pushes to non-default branches) work similarly to PR builds but use the branch name instead of PR number. Forward slashes (`/`) in branch names are replaced with underscores (`_`).
@@ -50,6 +70,8 @@ Example:
 - run with [hugoBaseurl](gohugo.io/methods/site/baseurl/) = <http://prod-test-branch-feature_new-component.development.example.com> (uses `pr_protocol`, defaults to `http`)
 - rsync the files in `public/` to the directory `prod-test-branch-feature_new-component.development.example.com/`
 - does not create a PR comment, as there is no associated pull request
+
+`pr_subdomain` can usually be omitted, see [Deriving the PR inputs](#deriving-the-pr-inputs-derive_pr_inputs).
 
 ## Server configuration
 
@@ -107,7 +129,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 1
-      - uses: https://git.h.oluflorenzen.de/finkregh/action-hugo-build-rsync@main # or pin to version, e.g. @0.0.1
+      - uses: https://git.h.oluflorenzen.de/finkregh/actions/actions/hugo-build-rsync@main # or pin to version, e.g. @0.0.1
         with:
           #hugo_cachedir: "/tmp/hugo_cache"
           pre-build-cmds: '["hugo mod get -u ./..."]'
@@ -115,7 +137,10 @@ jobs:
           main_domain: productiondomain.example.com
           # these will be combined to `prod-test-pr-${number}.testdomain.example.com`
           pr_domain: development.example.com
-          pr_subdomain: prod-test
+          # `derive_pr_inputs` (default true) computes pr_subdomain from main_domain and
+          # inherits pr_rsync_server/user/args/rsh from their main_* counterparts.
+          #pr_subdomain: prod-test
+          #derive_pr_inputs: "true"
           # rsync to the users' $HOME
           main_rsync_destination_dir: ""
           #pr_rsync_destination_basedir:

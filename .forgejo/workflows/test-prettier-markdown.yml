@@ -3,8 +3,7 @@ name: Test Action
 on:
   pull_request:
     paths:
-      - "actions/prettier-markdown/action.yml"
-      - ".github/workflows/test-action.yml"
+      - "actions/prettier-markdown/**"
 
 jobs:
   test-action:
@@ -205,3 +204,55 @@ jobs:
           else
             echo "✓ No changes detected - skip_commit worked"
           fi
+
+  test-auto-plugin-discovery:
+    runs-on: ubuntu-latest
+    name: Test Automatic Plugin Discovery
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Create unformatted files
+        run: |
+          mkdir -p test-auto
+          printf '[section]\nkey1="value1"\nkey2   =   "value2"\n' > test-auto/test.toml
+          # The shell snippet is intentionally literal, it is test input.
+          # shellcheck disable=SC2016
+          printf '#!/bin/bash\nif [ "$1" = "test" ];then\necho  hello\nfi\n' > test-auto/test.sh
+
+      - name: Show plugin discovery inputs
+        run: |
+          echo "=== repository prettier config ==="
+          cat .prettierrc.cjs
+
+      - name: Run action without prettier_plugins (infer from config)
+        uses: ./actions/prettier-markdown
+        with:
+          prettier_options: "--write test-auto/**/*"
+          markdownlint_globs: "test-auto/**/*.md"
+          skip_commit: "true"
+          skip_checkout: "true"
+
+      - name: Verify inferred plugins were applied
+        run: |
+          set -eu
+          echo "=== test-auto/test.toml ==="
+          cat test-auto/test.toml
+          echo "=== test-auto/test.sh ==="
+          cat test-auto/test.sh
+
+          if grep -q 'key2   =   "value2"' test-auto/test.toml; then
+            echo "ERROR: TOML was not formatted, plugin discovery failed"
+            exit 1
+          fi
+          if grep -Fq 'then\necho' test-auto/test.sh; then
+            echo "ERROR: shell script was not formatted, plugin discovery failed"
+            exit 1
+          fi
+          if [ -d node_modules ]; then
+            echo "ERROR: the action created node_modules in the repository"
+            exit 1
+          fi
+          echo "✓ Plugins were inferred from the repository config and applied"
+          echo "✓ The repository workspace was not modified"
