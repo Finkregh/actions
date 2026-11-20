@@ -2,6 +2,14 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## prettier-markdown-0.1.3 - 2026-11-20
+#### Bug Fixes
+- (**prettier-markdown**) keep npm scopes in plugin names - (a46f1cc) - Oluf Lorenzen
+- (**prettier-markdown**) resolve plugins without touching the workspace - (a9666fc) - Oluf Lorenzen
+- (**prettier-markdown**) make config-declared plugins resolvable - (9b344fc) - Oluf Lorenzen
+
+- - -
+
 ## prettier-markdown-0.1.2 - 2026-11-06
 #### Bug Fixes
 - (**ci**) make YAML shellcheck clean - (be2d9b8) - Oluf Lorenzen

@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [3.6.0](https://https://git.h.oluflorenzen.de/finkregh/actions/compare/a9666fc12b2a0d7d608e5bb7fbd5247b85b1375a..3.6.0) - 2026-11-20
+### Package updates
+- [prettier-markdown-0.1.3](actions/prettier-markdown) bumped to [prettier-markdown-0.1.3](https://https://git.h.oluflorenzen.de/finkregh/actions/compare/prettier-markdown-0.1.2..prettier-markdown-0.1.3)
+- [ci-0.5.0](.forgejo/workflows) bumped to [ci-0.5.0](https://https://git.h.oluflorenzen.de/finkregh/actions/compare/ci-0.4.2..ci-0.5.0)
+- [hugo-build-rsync-0.4.0](actions/hugo-build-rsync) bumped to [hugo-build-rsync-0.4.0](https://https://git.h.oluflorenzen.de/finkregh/actions/compare/hugo-build-rsync-0.3.5..hugo-build-rsync-0.4.0)
+### Global changes
+#### Bug Fixes
+- (**ci**) point the cog changelog at the renamed repository - ([ba1fa60](https://https://git.h.oluflorenzen.de/finkregh/actions/commit/ba1fa603b50dd63adafc8f9a6c075c4d356c5e87)) - Oluf Lorenzen
+- (**prettier-markdown**) resolve plugins without touching the workspace - ([a9666fc](https://https://git.h.oluflorenzen.de/finkregh/actions/commit/a9666fc12b2a0d7d608e5bb7fbd5247b85b1375a)) - Oluf Lorenzen
+#### Documentation
+- document the hugo-blog workflow and its runner limitation - ([1edd0ef](https://https://git.h.oluflorenzen.de/finkregh/actions/commit/1edd0ef3acb7b21a21c274dd35a7d7acf3a1dd70)) - Oluf Lorenzen
+#### Miscellaneous Chores
+- (**renovate**) track the hugo image digest in the reusable workflow - ([76ddbf7](https://https://git.h.oluflorenzen.de/finkregh/actions/commit/76ddbf7d6bcc46ee40f490d401b053ee679549da)) - Oluf Lorenzen
+- ignore the local agent scratch directory - ([4e50695](https://https://git.h.oluflorenzen.de/finkregh/actions/commit/4e506957f2471d35ba912902a003758a06e8eab8)) - Oluf Lorenzen
+
+- - -
+
 ## [3.5.0](https://https://git.h.oluflorenzen.de/finkregh/action-hugo-build-rsync/compare/3.4.2..3.5.0) - 1970-01-01
 ### Package updates
 - [prettier-markdown-0.1.2](actions/prettier-markdown) bumped to [prettier-markdown-0.1.2](https://https://git.h.oluflorenzen.de/finkregh/action-hugo-build-rsync/compare/prettier-markdown-0.1.1..prettier-markdown-0.1.2)

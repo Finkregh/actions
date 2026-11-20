@@ -2,6 +2,19 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## ci-0.5.0 - 2026-11-20
+#### Features
+- (**ci**) add a reusable hugo-blog workflow - (7bc9337) - Oluf Lorenzen
+#### Bug Fixes
+- (**prettier-markdown**) resolve plugins without touching the workspace - (a9666fc) - Oluf Lorenzen
+#### Documentation
+- document the hugo-blog workflow and its runner limitation - (1edd0ef) - Oluf Lorenzen
+#### Miscellaneous Chores
+- (**deps**) update https://code.forgejo.org/actions/checkout digest to fbc6f39 - (9c0c82b) - Renovate Bot
+- (**renovate**) track the hugo image digest in the reusable workflow - (76ddbf7) - Oluf Lorenzen
+
+- - -
+
 ## ci-0.4.2 - 2026-11-06
 #### Bug Fixes
 - (**ci**) make YAML shellcheck clean - (be2d9b8) - Oluf Lorenzen

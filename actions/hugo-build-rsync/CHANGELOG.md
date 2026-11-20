@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## hugo-build-rsync-0.4.0 - 2026-11-20
+#### Features
+- (**hugo-build-rsync**) derive PR inputs from the main build - (d05affe) - Oluf Lorenzen
+#### Bug Fixes
+- (**hugo-build-rsync**) declare derive_pr_inputs in the types manifest - (06d2df2) - Oluf Lorenzen
+
+- - -
+
 ## hugo-build-rsync-0.3.5 - 2026-11-06
 #### Bug Fixes
 - (**ci**) make YAML shellcheck clean - (be2d9b8) - Oluf Lorenzen
