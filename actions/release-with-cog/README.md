@@ -116,8 +116,8 @@ Forgejo user-level tokens cannot be scoped to a single repository. Using one glo
 
 | Output                   | Description                                                                                             |
 | ------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `current_version`        | The version after the bump                                                                              |
-| `previous_version`       | The version prior to bump                                                                               |
+| `current_version`        | The version after the bump; for pull requests the version a merge would release                         |
+| `previous_version`       | The version prior to bump (the latest released version)                                                 |
 | `next_dev_version`       | Next development version with suffix (e.g., `1.2.4_dev`) - PR events only                               |
 | `changelog`              | Changelog since last release in markdown                                                                |
 | `forgejo_release_url`    | URL of the created Forgejo release (e.g., `https://forgejo.example.com/owner/repo/releases/tag/v1.2.3`) |

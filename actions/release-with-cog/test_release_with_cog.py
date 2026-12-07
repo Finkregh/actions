@@ -5,7 +5,7 @@ Runs without the GitHub/Forgejo environment by stubbing the action toolkit and
 the Forgejo API client, so it can be executed with a bare `python3`.
 """
 
-# ruff: noqa: ANN201, ARG002, ARG005, CPY001, D102, D107, EXE001, PT017,
+# ruff: noqa: ANN001, ANN003, ANN201, ARG002, ARG005, CPY001, D102, D107, EXE001, PT017,
 # ruff: noqa: RUF012, S101, T201
 
 import importlib.util
@@ -199,8 +199,55 @@ def test_release_failure_is_fatal() -> None:
     print("ok - release failure is fatal")
 
 
+class FakeSubprocess:
+    """Minimal stand-in for the subprocess module used by cog calls."""
+
+    def __init__(self, responses: dict[str, tuple[int, str]]) -> None:
+        self.responses = responses
+        self.calls: list[str] = []
+
+    def run(self, cmd, **_kwargs):
+        key = " ".join(cmd[1:])
+        self.calls.append(key)
+        returncode, stdout = self.responses.get(key, (1, ""))
+        return types.SimpleNamespace(returncode=returncode, stdout=stdout)
+
+
+def test_compute_next_version() -> None:
+    """The monorepo `--auto` output must resolve to the global version."""
+    mod = _load_module()
+
+    fake = FakeSubprocess(
+        {
+            "bump --auto --dry-run": (
+                0,
+                "release-with-cog-0.5.1\nci-0.5.1\n3.6.1\n",
+            ),
+        },
+    )
+    mod.subprocess = fake
+    assert mod.compute_next_version(".") == "3.6.1", fake.calls
+
+    # `--auto` without any conventional commit prints nothing -> fall back to --patch
+    fake = FakeSubprocess(
+        {
+            "bump --auto --dry-run": (0, "No conventional commits found\n"),
+            "bump --patch --dry-run": (0, "3.6.1\n"),
+        },
+    )
+    mod.subprocess = fake
+    assert mod.compute_next_version(".") == "3.6.1", fake.calls
+
+    # Nothing usable at all -> empty string, the caller falls back to the tag
+    mod.subprocess = FakeSubprocess({})
+    assert mod.compute_next_version(".") == ""
+
+    print("ok - compute_next_version")
+
+
 if __name__ == "__main__":
     test_ensure_new_version()
     test_release_creation_is_idempotent()
     test_release_failure_is_fatal()
+    test_compute_next_version()
     print("all tests passed")

@@ -476,6 +476,53 @@ def get_cog_version(working_dir: str) -> str:
         return "0.0.0"
 
 
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def compute_next_version(working_dir: str) -> str:
+    """Predict the version the next release would produce.
+
+    `cog bump --auto --dry-run` prints one version per monorepo package and the
+    global version last, so the last semver line is the global one. Returns an
+    empty string when the version cannot be determined.
+    """
+    start_group("Compute next version")
+
+    for args in (
+        ["bump", "--auto", "--dry-run"],
+        ["bump", "--patch", "--dry-run"],
+    ):
+        try:
+            result = subprocess.run(
+                ["cog", *args],
+                check=False,
+                cwd=working_dir,
+                capture_output=True,
+                text=True,
+            )
+        except Exception as e:  # noqa: BLE001
+            warning(f"`cog {' '.join(args)}` failed: {e}")
+            continue
+
+        if result.returncode != 0:
+            continue
+
+        versions = [
+            line.strip()
+            for line in result.stdout.splitlines()
+            if SEMVER_RE.match(line.strip())
+        ]
+        if versions:
+            next_version = versions[-1]
+            info(f"Next version: {next_version} (from `cog {' '.join(args)}`)")
+            end_group()
+            return next_version
+
+    warning("Failed to compute next version")
+    end_group()
+    return ""
+
+
 def compute_next_dev_version(working_dir: str, dev_version_suffix: str = "_dev") -> str:
     """Compute the next development version with suffix.
 
@@ -491,44 +538,16 @@ def compute_next_dev_version(working_dir: str, dev_version_suffix: str = "_dev")
     start_group("Compute next dev version")
 
     try:
-        # Try to get next patch version using dry-run
-        result = subprocess.run(
-            ["cog", "bump", "--patch", "--dry-run"],
-            check=False,
-            cwd=working_dir,
-            capture_output=True,
-            text=True,
-        )
+        next_version = compute_next_version(working_dir=working_dir)
+        if next_version:
+            dev_version = f"{next_version}{dev_version_suffix}"
+            info(f"Next dev version: {dev_version}")
+            end_group()
+            return dev_version
 
-        if result.returncode == 0 and result.stdout.strip():
-            next_version = result.stdout.strip()
-            # Validate semver pattern
-            if re.match(r"^\d+\.\d+\.\d+$", next_version):
-                dev_version = f"{next_version}{dev_version_suffix}"
-                info(f"Next dev version: {dev_version}")
-                end_group()
-                return dev_version
-
-        # Fallback 2: try --auto --dry-run (handles no-tag case)
-        result = subprocess.run(
-            ["cog", "bump", "--auto", "--dry-run"],
-            check=False,
-            cwd=working_dir,
-            capture_output=True,
-            text=True,
-        )
-
-        if result.returncode == 0 and result.stdout.strip():
-            next_version = result.stdout.strip()
-            if re.match(r"^\d+\.\d+\.\d+$", next_version):
-                dev_version = f"{next_version}{dev_version_suffix}"
-                info(f"Next dev version (auto fallback): {dev_version}")
-                end_group()
-                return dev_version
-
-        # Fallback 3: use current version with suffix
+        # Fallback: use current version with suffix
         current_version = get_cog_version(working_dir=working_dir)
-        if current_version and re.match(r"^\d+\.\d+\.\d+$", current_version):
+        if current_version and SEMVER_RE.match(current_version):
             dev_version = f"{current_version}{dev_version_suffix}"
             info(f"Next dev version (fallback to current): {dev_version}")
             end_group()
@@ -964,7 +983,73 @@ def ensure_new_version(previous_version: str, current_version: str) -> None:
     raise ReleaseWithCogError(msg)
 
 
-def main() -> None:  # noqa: PLR0915
+def handle_pull_request_event(
+    inputs: dict[str, str],
+    remote: str,
+    owner: str,
+    repo: str,
+    working_dir: str,
+) -> None:
+    """Generate the PR changelog, versions and comment (no bump)."""
+    info("Processing PR event - generating changelog and posting comment")
+
+    # PRs are not bumped, so report the latest released version as the previous
+    # version and the version a merge would release as the current one.
+    previous_version = get_cog_version(working_dir=working_dir)
+    if previous_version == "0.0.0":
+        notice("🎉 Initial release detected — starting from 0.0.0")
+
+    next_version = compute_next_version(working_dir=working_dir)
+    current_version = next_version or previous_version
+    if not next_version:
+        warning(
+            "Could not predict the next version, reporting the last released "
+            f"version ({previous_version}) as current version",
+        )
+
+    changelog = generate_changelog(
+        inputs=inputs,
+        remote=remote,
+        owner=owner,
+        repo=repo,
+        version="",  # No version for PR events
+        is_pr_event=True,
+    )
+
+    dev_version_suffix = inputs.get("dev_version_suffix", "_dev")
+    next_dev_version = (
+        f"{next_version}{dev_version_suffix}"
+        if next_version
+        else compute_next_dev_version(
+            working_dir=working_dir,
+            dev_version_suffix=dev_version_suffix,
+        )
+    )
+
+    # Set outputs
+    set_output("previous_version", previous_version)
+    set_output("current_version", current_version)
+    set_output("changelog", changelog)
+    set_output("next_dev_version", next_dev_version)
+
+    comment_result = post_pr_comment(
+        inputs=inputs,
+        changelog=changelog,
+        current_version=current_version,
+        previous_version=previous_version,
+        owner_repo=(owner, repo),
+    )
+
+    if comment_result:
+        comment_id, comment_url = comment_result
+        set_output("comment_id", comment_id)
+        set_output("comment_url", comment_url)
+        info(f"PR comment posted: {comment_url}")
+    else:
+        warning("Failed to post PR comment")
+
+
+def main() -> None:
     """Orchestrate the release process."""
     try:
         info("Starting release-with-cog Python implementation")
@@ -987,54 +1072,13 @@ def main() -> None:  # noqa: PLR0915
         working_dir = inputs["working-directory"]
 
         if is_pr:
-            # PR Event: Generate changelog and post comment
-            info("Processing PR event - generating changelog and posting comment")
-
-            # Get current and previous versions for display
-            current_version = get_cog_version(working_dir=working_dir)
-            previous_version = current_version  # For PRs, we don't bump version
-            if previous_version == "0.0.0":
-                notice("🎉 Initial release detected — starting from 0.0.0")
-
-            # Generate changelog for PR
-            changelog = generate_changelog(
+            handle_pull_request_event(
                 inputs=inputs,
                 remote=remote,
                 owner=owner,
                 repo=repo,
-                version="",  # No version for PR events
-                is_pr_event=True,
-            )
-
-            # Compute next dev version
-            dev_version_suffix = inputs.get("dev_version_suffix", "_dev")
-            next_dev_version = compute_next_dev_version(
                 working_dir=working_dir,
-                dev_version_suffix=dev_version_suffix,
             )
-
-            # Set outputs
-            set_output("previous_version", previous_version)
-            set_output("current_version", current_version)
-            set_output("changelog", changelog)
-            set_output("next_dev_version", next_dev_version)
-
-            # Post PR comment
-            comment_result = post_pr_comment(
-                inputs=inputs,
-                changelog=changelog,
-                current_version=current_version,
-                previous_version=previous_version,
-                owner_repo=(owner, repo),
-            )
-
-            if comment_result:
-                comment_id, comment_url = comment_result
-                set_output("comment_id", comment_id)
-                set_output("comment_url", comment_url)
-                info(f"PR comment posted: {comment_url}")
-            else:
-                warning("Failed to post PR comment")
 
         else:
             # Main Branch Event: Full release process (existing behavior)
