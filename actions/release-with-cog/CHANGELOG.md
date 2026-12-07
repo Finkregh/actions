@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## release-with-cog-0.5.1 - 2026-12-07
+#### Bug Fixes
+- (**release-with-cog**) report the upcoming version in PR comments - (346369d) - Oluf Lorenzen
+- (**release-with-cog**) fail on failed bump, make release creation idempotent - (7986ea0) - Oluf Lorenzen
+
+- - -
+
 ## release-with-cog-0.5.0 - 2026-11-06
 #### Features
 - (**release-with-cog**) add package tag changelog token - (8197058) - Oluf Lorenzen
