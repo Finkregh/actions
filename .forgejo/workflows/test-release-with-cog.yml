@@ -7,6 +7,8 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "actions/release-with-cog/setup_cog_config.py"
+      - "actions/release-with-cog/release_with_cog.py"
+      - "actions/release-with-cog/test_release_with_cog.py"
       - ".forgejo/workflows/test-release-with-cog.yml"
 
 jobs:
@@ -31,6 +33,11 @@ jobs:
         run: |
           cd actions/release-with-cog || exit 1
           python setup_cog_config.py test
+
+      - name: Run release_with_cog unit tests
+        run: |
+          cd actions/release-with-cog || exit 1
+          python test_release_with_cog.py
 
       - name: Test script execution (dry run)
         run: |

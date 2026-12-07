@@ -14,7 +14,7 @@ post_bump_hooks = ["git push", "git push --tags"]
 path = "CHANGELOG.md"
 authors = []
 template = "remote"
-remote = "https://git.h.oluflorenzen.de"
+remote = "git.h.oluflorenzen.de"
 repository = "actions"
 owner = "finkregh"
 

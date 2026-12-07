@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 try:
     import requests
@@ -36,6 +37,8 @@ except ImportError as e:
 
 # Import the existing setup_cog_config function
 from setup_cog_config import setup_cog_config
+
+_HTTP_NOT_FOUND = 404
 
 # set root logger to debug level
 external_loggers = ["urllib3:DEBUG", "requests:DEBUG"]
@@ -126,6 +129,41 @@ class ForgejoApiClient:
         """
         url = f"{self.base_url}/api/v1/repos/{owner}/{repo}/commits/{commit_sha}/pull"
         response = self.session.get(url)
+        response.raise_for_status()
+        return response.json()
+
+    def get_release_by_tag(
+        self,
+        owner: str,
+        repo: str,
+        tag: str,
+    ) -> dict | None:
+        """Get a release by its tag name, or None when it does not exist."""
+        url = (
+            f"{self.base_url}/api/v1/repos/{owner}/{repo}"
+            f"/releases/tags/{quote(tag, safe='')}"
+        )
+        response = self.session.get(url)
+        if response.status_code == _HTTP_NOT_FOUND:
+            return None
+        response.raise_for_status()
+        return response.json()
+
+    def edit_release(
+        self,
+        owner: str,
+        repo: str,
+        release_id: int,
+        name: str,
+        body: str,
+    ) -> dict:
+        """Update an existing release."""
+        url = f"{self.base_url}/api/v1/repos/{owner}/{repo}/releases/{release_id}"
+        data = {
+            "name": name,
+            "body": body,
+        }
+        response = self.session.patch(url, json=data)
         response.raise_for_status()
         return response.json()
 
@@ -820,54 +858,73 @@ def create_forgejo_release(
     repo: str,
     inputs: dict[str, str],
 ) -> str | None:
-    """Create a Forgejo release using pyforgejo."""
+    """Create or update the Forgejo release for `version` (idempotent)."""
     if not version:
         info("No version available, skipping Forgejo release creation")
         return None
 
     start_group("Create Forgejo release")
 
+    full_tag = f"{get_tag_prefix()}{version}"
+    token = inputs["package_tag_changelog_token"]
+    server_url = inputs["forgejo_server_url"]
+
+    if not token:
+        end_group()
+        msg = "Forgejo token not available"
+        raise ReleaseWithCogError(msg)
+
+    if not server_url:
+        end_group()
+        msg = "Forgejo server URL not available"
+        raise ReleaseWithCogError(msg)
+
+    # Ensure server URL has protocol
+    if not server_url.startswith(("http://", "https://")):
+        server_url = f"https://{server_url}"
+
     try:
-        token = inputs["package_tag_changelog_token"]
-        server_url = inputs["forgejo_server_url"]
-        if not token:
-            error("Forgejo token not available")
-            end_group()
-            return None
-
-        if not server_url:
-            error("Forgejo server URL not available")
-            end_group()
-            return None
-
-        # Ensure server URL has protocol
-        if not server_url.startswith(("http://", "https://")):
-            server_url = f"https://{server_url}"
-
-        # Apply tag prefix to match the tag created by cog bump
-        tag_prefix = get_tag_prefix()
-        full_tag = f"{tag_prefix}{version}"
-
-        info(f"Creating Forgejo release for {owner}/{repo} tag {full_tag}")
-
         # Create Forgejo API client
         client = ForgejoApiClient(base_url=server_url, token=token)
 
-        # Create release
-        response = client.create_release(
+        # Releases are keyed by tag: creating one twice returns 409 Conflict, so
+        # look the tag up first and update the existing release instead.
+        existing_release = client.get_release_by_tag(
             owner=owner,
             repo=repo,
-            tag_name=full_tag,
-            name=full_tag,
-            body=changelog,
+            tag=full_tag,
         )
+
+        if existing_release:
+            info(
+                f"Release for tag {full_tag} already exists "
+                f"(id {existing_release.get('id')}), updating it instead of creating",
+            )
+            response = client.edit_release(
+                owner=owner,
+                repo=repo,
+                release_id=existing_release["id"],
+                name=full_tag,
+                body=changelog,
+            )
+            action = "updated"
+        else:
+            info(f"Creating Forgejo release for {owner}/{repo} tag {full_tag}")
+            response = client.create_release(
+                owner=owner,
+                repo=repo,
+                tag_name=full_tag,
+                name=full_tag,
+                body=changelog,
+            )
+            action = "created"
 
         # Convert Release object to JSON string for output
         release_url = response.get(
             "html_url",
             f"{server_url}/{owner}/{repo}/releases/tag/{full_tag}",
         )
-        info(f"Forgejo release created successfully: {release_url}")
+        info(f"Forgejo release {action} successfully: {release_url}")
         set_output("forgejo_release_url", release_url)
 
         # Create a simple dict representation for JSON output
@@ -882,10 +939,29 @@ def create_forgejo_release(
         end_group()
         return json.dumps(release_dict)
 
-    except Exception as e:  # noqa: BLE001
-        error(f"Failed to create Forgejo release: {e}")
+    except Exception as e:
+        error(f"Failed to create Forgejo release {full_tag}: {e}")
         end_group()
-        return None
+        msg = f"Failed to create Forgejo release {full_tag}: {e}"
+        raise ReleaseWithCogError(msg) from e
+
+
+def ensure_new_version(previous_version: str, current_version: str) -> None:
+    """Fail instead of releasing a tag that was already released."""
+    if current_version != previous_version:
+        return
+
+    msg = (
+        "Refusing to create a release: the version bump did not produce a new "
+        f"version (still {current_version}, previous {previous_version}).\n"
+        "See the `Semver release` group above for cog's output. A common cause "
+        "is a monorepo package tag that was created manually instead of by "
+        "cog: the package then has an empty commit range and `cog bump --auto` "
+        "aborts with `No commit found to create a changelog`, leaving the "
+        "global version unbumped. Either let cog create package tags, or pass "
+        "explicit bump args (e.g. `cog_bump_args: --patch`)."
+    )
+    raise ReleaseWithCogError(msg)
 
 
 def main() -> None:  # noqa: PLR0915
@@ -982,7 +1058,7 @@ def main() -> None:  # noqa: PLR0915
             set_output(name="previous_version", value=previous_version)
 
             # Bump version
-            bump_version(
+            bump_succeeded = bump_version(
                 inputs=inputs,
                 dry_run=dry_run,
                 working_dir=working_dir,
@@ -991,6 +1067,18 @@ def main() -> None:  # noqa: PLR0915
             # Get current version (after bump)
             current_version = get_cog_version(working_dir)
             set_output("current_version", current_version)
+
+            if dry_run:
+                # cog bump --dry-run changed nothing: never release in this mode.
+                notice(
+                    "Dry-run mode: skipping changelog generation and release "
+                    f"creation (would have released {current_version})",
+                )
+                info("Process completed successfully")
+                return
+
+            if not bump_succeeded or current_version == previous_version:
+                ensure_new_version(previous_version, current_version)
 
             # Generate changelog
             changelog = generate_changelog(
