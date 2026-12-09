@@ -2,8 +2,20 @@ name: release
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    # cog pushes its own release commit after bumping
+    # (`chore(version): X [skip ci]`, CHANGELOG files only). Forgejo skips
+    # runs for `[skip ci]`; paths-ignore is a second guard so a
+    # changelog-only push can never re-trigger a release.
+    paths-ignore:
+      - "**/CHANGELOG.md"
   pull_request:
     types: [opened, synchronize, reopened]
+
+concurrency:
+  group: release-changelog
+  cancel-in-progress: false
 
 jobs:
   release-changelog:
