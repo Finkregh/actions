@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [3.6.2](https://git.h.oluflorenzen.de/finkregh/actions/compare/f1416b10d2bfd0b37e86009d6aa435bf4ef23bec..3.6.2) - 2026-12-09
+### Package updates
+- [ci-0.5.2](.forgejo/workflows) bumped to [ci-0.5.2](https://git.h.oluflorenzen.de/finkregh/actions/compare/ci-0.5.1..ci-0.5.2)
+### Global changes
+#### Bug Fixes
+- (**ci**) let renovate bumps of .forgejo/workflows bump the global version - ([f1416b1](https://git.h.oluflorenzen.de/finkregh/actions/commit/f1416b10d2bfd0b37e86009d6aa435bf4ef23bec)) - Oluf Lorenzen
+
+- - -
+
 ## [3.6.1](https://git.h.oluflorenzen.de/finkregh/actions/compare/7986ea0838a9e62c6310edb3e4e94025730106c4..3.6.1) - 2026-12-07
 ### Package updates
 - [release-with-cog-0.5.1](actions/release-with-cog) bumped to [release-with-cog-0.5.1](https://git.h.oluflorenzen.de/finkregh/actions/compare/release-with-cog-0.5.0..release-with-cog-0.5.1)
