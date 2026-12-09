@@ -27,7 +27,6 @@ perf = { bump_patch = true }
 
 [monorepo.packages.ci]
 path = ".forgejo/workflows"
-public_api = false
 
 [monorepo.packages.hugo-build-rsync]
 path = "actions/hugo-build-rsync"
