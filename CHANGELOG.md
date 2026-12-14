@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [3.6.5](https://git.h.oluflorenzen.de/finkregh/actions/compare/3.6.4..3.6.5) - 1970-01-01
+### Package updates
+- [ci-0.5.5](.forgejo/workflows) bumped to [ci-0.5.5](https://git.h.oluflorenzen.de/finkregh/actions/compare/ci-0.5.4..ci-0.5.5)
+### Global changes
+
+- - -
+
 ## [3.6.4](https://git.h.oluflorenzen.de/finkregh/actions/compare/3.6.3..3.6.4) - 1970-01-01
 ### Package updates
 - [ci-0.5.4](.forgejo/workflows) bumped to [ci-0.5.4](https://git.h.oluflorenzen.de/finkregh/actions/compare/ci-0.5.3..ci-0.5.4)
