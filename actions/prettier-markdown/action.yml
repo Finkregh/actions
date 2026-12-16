@@ -61,7 +61,7 @@ runs:
     - name: Checkout
       id: checkout
       if: inputs.skip_checkout != 'true'
-      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 1
         ref: ${{ steps.extract_branch.outputs.branch }}
@@ -97,7 +97,7 @@ runs:
         echo "::endgroup::"
 
     - name: Restore prettier toolkit
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.PRETTIER_TOOLKIT_DIR }}
         key: prettier-toolkit-${{ runner.os }}-${{ env.PRETTIER_TOOLKIT_KEY }}
@@ -159,13 +159,13 @@ runs:
         echo "::endgroup::"
 
     - name: Save prettier toolkit
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.PRETTIER_TOOLKIT_DIR }}
         key: prettier-toolkit-${{ runner.os }}-${{ env.PRETTIER_TOOLKIT_KEY }}
 
     - name: Markdownlint
-      uses: https://github.com/DavidAnson/markdownlint-cli2-action@v24.2.0
+      uses: https://github.com/DavidAnson/markdownlint-cli2-action@v25.1.0
       continue-on-error: true
       with:
         fix: true
@@ -192,6 +192,6 @@ runs:
         repository: .
 
     - name: Markdownlint (blocking)
-      uses: https://github.com/DavidAnson/markdownlint-cli2-action@992badcdf24e3b8eb7e87ff9287fe931bcb00c6e # v20
+      uses: https://github.com/DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
       with:
         globs: ${{ inputs.markdownlint_globs }}
