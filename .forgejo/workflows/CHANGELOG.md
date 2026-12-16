@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## ci-0.5.6 - 2026-12-16
+#### Miscellaneous Chores
+- (**deps**) update all dependencies - (f1bd5f7) - Renovate Bot
+
+- - -
+
 ## ci-0.5.5 - 2026-12-14
 #### Miscellaneous Chores
 - (**deps**) update ghcr.io/gohugoio/hugo docker tag to v0.172.3 - (c5d6e87) - Renovate Bot

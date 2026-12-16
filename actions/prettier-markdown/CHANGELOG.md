@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## prettier-markdown-0.1.4 - 2026-12-16
+#### Miscellaneous Chores
+- (**deps**) update all dependencies - (f1bd5f7) - Renovate Bot
+
+- - -
+
 ## prettier-markdown-0.1.3 - 2026-11-20
 #### Bug Fixes
 - (**prettier-markdown**) keep npm scopes in plugin names - (a46f1cc) - Oluf Lorenzen
