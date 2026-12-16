@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## release-with-cog-0.5.2 - 2026-12-16
+#### Miscellaneous Chores
+- (**deps**) update all dependencies - (c9ae716) - Renovate Bot
+
+- - -
+
 ## release-with-cog-0.5.1 - 2026-12-07
 #### Bug Fixes
 - (**release-with-cog**) report the upcoming version in PR comments - (346369d) - Oluf Lorenzen

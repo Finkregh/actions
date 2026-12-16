@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## ci-0.5.7 - 2026-12-16
+#### Miscellaneous Chores
+- (**deps**) update all dependencies - (c9ae716) - Renovate Bot
+
+- - -
+
 ## ci-0.5.6 - 2026-12-16
 #### Miscellaneous Chores
 - (**deps**) update all dependencies - (f1bd5f7) - Renovate Bot

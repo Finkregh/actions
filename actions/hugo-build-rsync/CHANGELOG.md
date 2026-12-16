@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## hugo-build-rsync-0.4.1 - 2026-12-16
+#### Miscellaneous Chores
+- (**deps**) update all dependencies - (c9ae716) - Renovate Bot
+
+- - -
+
 ## hugo-build-rsync-0.4.0 - 2026-11-20
 #### Features
 - (**hugo-build-rsync**) derive PR inputs from the main build - (d05affe) - Oluf Lorenzen

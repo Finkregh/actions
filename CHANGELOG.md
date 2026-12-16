@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [3.6.7](https://git.h.oluflorenzen.de/finkregh/actions/compare/3.6.6..3.6.7) - 1970-01-01
+### Package updates
+- [prettier-markdown-0.1.5](actions/prettier-markdown) bumped to [prettier-markdown-0.1.5](https://git.h.oluflorenzen.de/finkregh/actions/compare/prettier-markdown-0.1.4..prettier-markdown-0.1.5)
+- [hugo-build-rsync-0.4.1](actions/hugo-build-rsync) bumped to [hugo-build-rsync-0.4.1](https://git.h.oluflorenzen.de/finkregh/actions/compare/hugo-build-rsync-0.4.0..hugo-build-rsync-0.4.1)
+- [release-with-cog-0.5.2](actions/release-with-cog) bumped to [release-with-cog-0.5.2](https://git.h.oluflorenzen.de/finkregh/actions/compare/release-with-cog-0.5.1..release-with-cog-0.5.2)
+- [ci-0.5.7](.forgejo/workflows) bumped to [ci-0.5.7](https://git.h.oluflorenzen.de/finkregh/actions/compare/ci-0.5.6..ci-0.5.7)
+### Global changes
+
+- - -
+
 ## [3.6.6](https://git.h.oluflorenzen.de/finkregh/actions/compare/3.6.5..3.6.6) - 1970-01-01
 ### Package updates
 - [prettier-markdown-0.1.4](actions/prettier-markdown) bumped to [prettier-markdown-0.1.4](https://git.h.oluflorenzen.de/finkregh/actions/compare/prettier-markdown-0.1.3..prettier-markdown-0.1.4)
