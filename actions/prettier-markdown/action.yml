@@ -165,7 +165,7 @@ runs:
         key: prettier-toolkit-${{ runner.os }}-${{ env.PRETTIER_TOOLKIT_KEY }}
 
     - name: Markdownlint
-      uses: https://github.com/DavidAnson/markdownlint-cli2-action@v24.1.0
+      uses: https://github.com/DavidAnson/markdownlint-cli2-action@v24.2.0
       continue-on-error: true
       with:
         fix: true
@@ -180,7 +180,7 @@ runs:
 
     - name: Commit and push linting fixes
       if: inputs.skip_commit != 'true'
-      uses: https://github.com/stefanzweifel/git-auto-commit-action@v7.1.0
+      uses: https://github.com/stefanzweifel/git-auto-commit-action@v7.3.1
       with:
         branch: ${{ steps.extract_branch.outputs.branch }}
         commit_message: ${{ inputs.commit_message }}
