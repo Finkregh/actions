@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [3.6.8](https://git.h.oluflorenzen.de/finkregh/actions/compare/3.6.7..3.6.8) - 1970-01-01
+### Package updates
+- [ci-0.5.8](.forgejo/workflows) bumped to [ci-0.5.8](https://git.h.oluflorenzen.de/finkregh/actions/compare/ci-0.5.7..ci-0.5.8)
+### Global changes
+
+- - -
+
 ## [3.6.7](https://git.h.oluflorenzen.de/finkregh/actions/compare/3.6.6..3.6.7) - 1970-01-01
 ### Package updates
 - [prettier-markdown-0.1.5](actions/prettier-markdown) bumped to [prettier-markdown-0.1.5](https://git.h.oluflorenzen.de/finkregh/actions/compare/prettier-markdown-0.1.4..prettier-markdown-0.1.5)
